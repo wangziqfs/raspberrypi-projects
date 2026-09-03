@@ -1,0 +1,33 @@
+# 编译产物
+*.o
+*.a
+*.so
+*.elf
+*.axf
+*.hex
+*.bin
+*.lst
+*.d
+
+# 构建目录
+build/
+Debug/
+Release/
+Objects/
+Listings/
+
+# Keil MDK 工程文件
+*.uvguix
+*.scvd
+JLinkLog.txt
+
+# 树莓派版编译出的可执行文件
+thermal-camera/mlx90640/RaspberryPi/cpp/main
+thermal-camera/mlx90641-d55/raspberrypi/cpp/main
+
+# 压缩包备份
+*.zip
+
+# Python
+__pycache__/
+*.pyc
