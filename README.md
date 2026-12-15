@@ -1,61 +1,29 @@
-# Raspberry Pi 嵌入式项目集
+# 树莓派上的热成像、测距与飞控遥测
 
-树莓派 4B 上的嵌入式硬件项目集合，包括热成像相机、超声波测距和无人机飞控遥测。
+在光伏巡检项目中，我负责搭建树莓派图像采集端并与 Pixhawk 飞控进行地面联调。这里整理了三个可以分别检查的模块，涵盖 I²C 图像采集、GPIO 脉宽测距和串口遥测。热成像目录也保留了配套硬件示例与移植参考。
 
-## 项目目录
+| 要检查的问题 | 数据路径 | 代码入口 |
+| --- | --- | --- |
+| 红外阵列是否输出完整温度帧？ | MLX90640（32×24）或 MLX90641（16×12）→ I²C → C++ → SDL2 伪彩色显示 | [90640](thermal-camera/mlx90640/RaspberryPi/cpp/main.cpp) · [90641](thermal-camera/mlx90641-d55/raspberrypi/cpp/main.cpp) |
+| 回波时间怎样转换为距离？ | HC-SR04 → GPIO → Python 计时 | [sr04.py](ultrasonic-distance/sr04.py) |
+| 树莓派能否读到飞控状态？ | ArduPilot → MAVLink 串口 → DroneKit → 位置、姿态、电池与 EKF 状态 | [connect.py](drone-telemetry/connect.py) |
 
-| 目录 | 说明 | 平台 |
-|------|------|------|
-| [`thermal-camera/mlx90640/`](thermal-camera/mlx90640/) | MLX90640 红外热成像相机（32×24 像素） | ESP32 / STM32 / Raspberry Pi |
-| [`thermal-camera/mlx90641-d55/`](thermal-camera/mlx90641-d55/) | MLX90641-D55 红外热成像相机（16×12 像素） | STM32 / Raspberry Pi |
-| [`ultrasonic-distance/`](ultrasonic-distance/) | HC-SR04 超声波测距 | Raspberry Pi (Python) |
-| [`drone-telemetry/`](drone-telemetry/) | ArduPilot 飞控遥测连接（DroneKit） | Raspberry Pi (Python) |
+## 在开发板上检查
 
-## 热成像相机
-
-基于 Melexis MLX90640 / MLX90641 红外热成像传感器。
-
-- **树莓派版**：C++ 程序，I2C 读取传感器数据，SDL2 实时渲染伪彩色热力图，支持 64fps、画面旋转、全屏显示
-- **STM32 版**：Keil MDK 工程，支持串口输出和 LCD 屏（HX8347D / ST7789）显示
-- **ESP32 版**：Arduino 工程，LCD 显示
-
-### 树莓派版编译运行
+**热成像。** 树莓派 4B 需启用 I²C，具备显示环境和设备访问权限，并安装 SDL2 与 SDL2_ttf 开发包。以下命令从仓库根目录运行。在独立的工程副本中构建，现有 Makefile 会清理当前目录中匹配 `*a` 的文件。两种相机的目录大小写不同。
 
 ```bash
-# 依赖
-sudo apt install libsdl2-dev libsdl2-ttf-dev
-
-# MLX90640
-cd thermal-camera/mlx90640/RaspberryPi/cpp
-make
-sudo ./main
-
-# MLX90641-D55
-cd thermal-camera/mlx90641-d55/raspberrypi/cpp
-make
-sudo ./main
+(cd thermal-camera/mlx90640/RaspberryPi/cpp && make && ./main)
+# 另一款传感器
+(cd thermal-camera/mlx90641-d55/raspberrypi/cpp && make && ./main)
 ```
 
-> 备注：显示程序使用了阿里巴巴普惠体（`Source/Alibaba-PuHuiTi-Medium.ttf`）渲染中文界面。
+若画面没有文字，检查相对路径 `Source/Alibaba-PuHuiTi-Medium.ttf`。传感器刷新率配置与实际窗口帧率需要分开评估。
 
-## 超声波测距
+**测距。** 脚本使用 RPi.GPIO 和 BCM 编号，Trig 为 GPIO18，Echo 为 GPIO27。先确认接口电平与树莓派兼容。脚本通过轮询等待回波，传感器未返回信号时可能阻塞。
 
-HC-SR04 超声波传感器测距，接线：
+**飞控遥测。** 在具备 DroneKit 的 Python 环境下检查串口设备及波特率，脚本默认使用 `/dev/ttyUSB0`、921600。执行 `python3 drone-telemetry/connect.py` 后，可逐项核对固件版本、心跳和定位状态。该脚本用于读取状态，仓库未提供自主巡检任务或模型训练数据。
 
-- Trig → GPIO18 (BCM)
-- Echo → GPIO27 (BCM)
+## 其他平台与来源
 
-```bash
-pip install RPi.GPIO
-python3 ultrasonic-distance/sr04.py
-```
-
-## 飞控遥测
-
-通过串口连接 ArduPilot 飞控，读取 GPS、姿态、电池、EKF 状态等遥测数据。
-
-```bash
-pip install dronekit
-# 默认 /dev/ttyUSB0，921600 波特率
-python3 drone-telemetry/connect.py
-```
+[热成像目录](thermal-camera) 还包括 STM32 和 ESP32 示例，平台支持随传感器型号而异。各传感器驱动、示例、字体与构建文件保留原作者及许可信息，使用或分发前请查看相应目录中的说明。
